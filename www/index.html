@@ -56,6 +56,7 @@ nav button.home.active svg{stroke:#fff}
 .badge.present{background:rgba(52,211,153,.16);color:var(--green)}
 .badge.missed{background:rgba(248,113,113,.16);color:var(--red)}
 .badge.live{background:rgba(251,191,36,.16);color:var(--yellow)}
+.badge.off{background:rgba(139,147,167,.18);color:var(--muted)}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .btn{padding:11px;border-radius:13px;font-weight:650;font-size:14px;background:var(--surface2);border:1px solid var(--line);transition:.15s}
 .btn:active{transform:scale(.97)}
@@ -135,6 +136,8 @@ nav button.home.active svg{stroke:#fff}
 .mini.p{color:var(--green)}.mini.b{color:var(--red)}
 .mini.p.on{background:var(--green);color:#052e1f;border-color:transparent}
 .mini.b.on{background:var(--red);color:#3b0a0a;border-color:transparent}
+.mini.n{color:var(--muted)}
+.mini.n.on{background:var(--muted);color:#0b0d12;border-color:transparent}
 
 .ring{background:conic-gradient(var(--rc,var(--green)) calc(var(--p)*1%),#2a3050 0)}
 .ring span{font-size:13px}
@@ -168,6 +171,18 @@ button.hero{width:100%;text-align:left;color:inherit}
 .rb.m{color:var(--red);border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.1)}
 .rb.a{color:var(--green);border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.1)}
 .fcap{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));color:var(--muted);font-size:12px;text-align:center;padding:0 20px}
+.topcard{touch-action:none;user-select:none;-webkit-user-select:none}
+.sw{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.sw.sw-r{border-color:rgba(52,211,153,.7);background:rgba(52,211,153,.12)}
+.sw.sw-l{border-color:rgba(248,113,113,.7);background:rgba(248,113,113,.12)}
+.swh{position:absolute;font-weight:800;font-size:13px;padding:8px 12px;border-radius:12px;opacity:0;pointer-events:none;z-index:3}
+.swh.a{top:50%;left:12px;transform:translateY(-50%);color:var(--green);background:rgba(52,211,153,.2)}
+.swh.m{top:50%;right:12px;transform:translateY(-50%);color:var(--red);background:rgba(248,113,113,.2)}
+.swh.o{bottom:12px;left:50%;transform:translateX(-50%);color:var(--text);background:rgba(139,147,167,.35)}
+.fclose{position:absolute;top:calc(18px + env(safe-area-inset-top));right:16px;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:650;color:var(--muted);z-index:3}
+.rb.o{color:var(--muted);border-color:rgba(139,147,167,.5);background:rgba(139,147,167,.1)}
+.rb.on{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 30%,transparent)}
+.fclear{margin-top:18px;z-index:2;padding:10px 18px}
 .bigpct{font-size:48px;font-weight:800;text-align:center;margin:10px 0 6px;letter-spacing:-1px}
 .range{width:100%;accent-color:var(--accent);height:32px}
 
@@ -326,13 +341,14 @@ function load(){
   s.settings.semStart = s.settings.semStart || '';
   s.settings.semEnd = s.settings.semEnd || '';
   s.settings.sunOff = true;
+  if (s.settings.autoBackup !== false) s.settings.autoBackup = true;
   s.holidays = s.holidays || {};
   return s;
 }
 let state = load();
 let ui = { subCfg: false, subMode: 'total', ovOpen: false, wiN: 3, tab: 'home', day: new Date().getDay(), cal: { y: new Date().getFullYear(), m: new Date().getMonth() } };
 
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} scheduleBackup(); }
 const uid = rid;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
@@ -432,7 +448,7 @@ function dayStatus(d){
   const list = blocksOn(d), recs = state.records[dateKey(d)] || {};
   if (!list.length) return '';
   const vals = list.map(b => blockVal(recs, b));
-  const marked = vals.filter(Boolean);
+  const marked = vals.filter(v => v && v !== 'off');
   if (!marked.length) return '';
   return marked.every(v => v === 'present') ? 'full' : 'part';
 }
@@ -492,8 +508,8 @@ function calendarView(){
     const d = new Date(y, m, n), key = dateKey(d);
     const out = !inSem(d), hol = isHoliday(d), recs = state.records[key] || {};
     const blks = blocksOn(d), vals = blks.map(b => blockVal(recs, b));
-    const mk = vals.filter(Boolean), allMissed = mk.length > 0 && mk.every(v => v === 'missed');
-    const allBlank = blks.length > 0 && key < todayKey && vals.every(v => !v);
+    const mk = vals.filter(v => v && v !== 'off'), allMissed = mk.length > 0 && mk.every(v => v === 'missed');
+    const allBlank = (blks.length > 0 && key < todayKey && vals.every(v => !v)) || (blks.length > 0 && vals.every(v => v === 'off'));
     const noClass = state.slots.length > 0 && blks.length === 0;
     const cls = out ? 'out' : hol || allBlank || noClass ? 'hol' : allMissed ? 'abs' : dayStatus(d);
     const todo = !out && cls !== 'hol' && key === todayKey && vals.some(v => !v);
@@ -515,7 +531,7 @@ function daySheet(key){
       const all = v => vals.every(x => x === v);
       return `<div class="drow" style="--c:${s.color};min-height:${n * 58}px"><span class="e">${esc(s.emoji)}</span>
         <span class="grow"${sl.extra ? ` data-edit-extra="${sl.id}" style="cursor:pointer"` : ''}><span class="name" style="display:block">${esc(s.name)}${sl.extra ? ' <span class="xtag">Extra ✎</span>' : ''}</span><span class="time" style="display:block">${rng(sl)}</span></span>
-        ${future ? '' : `<button class="mini p ${all('present')?'on':''}" data-ids="${sl.ids.join(',')}" data-v="present">✓</button><button class="mini b ${all('missed')?'on':''}" data-ids="${sl.ids.join(',')}" data-v="missed">✕</button>`}</div>`; }).join('')}
+        ${future ? '' : `<button class="mini p ${all('present')?'on':''}" data-ids="${sl.ids.join(',')}" data-v="present">✓</button><button class="mini b ${all('missed')?'on':''}" data-ids="${sl.ids.join(',')}" data-v="missed">✕</button><button class="mini n ${all('off')?'on':''}" data-ids="${sl.ids.join(',')}" data-v="off">⊘</button>`}</div>`; }).join('')}
     ${out ? '' : hol ? '<div class="note">Turn Holiday off to add classes on this day.</div>' : '<button class="trow" data-add-extra style="margin-top:6px"><span class="k">＋</span><span class="grow"><span class="name">Add extra class</span></span></button>'}`);
   sh.querySelector('#f-hol').onclick = () => {
     const want = !hol;
@@ -640,7 +656,7 @@ function computeStats(){
     if (isHoliday(dt) || !inSem(dt)) continue;
     const bf = state.backfill[key] || {};
     for (const b of blocksOn(dt)){
-      const v = blockVal(r, b); if (!v) continue;
+      const v = blockVal(r, b); if (!v || v === 'off') continue;
       if (!firstKey || key < firstKey) firstKey = key;
       if (bf[b.id]) continue;
       const o = per[b.subjectId] || (per[b.subjectId] = { p: 0, m: 0 });
@@ -653,7 +669,7 @@ function computeStats(){
   if (firstKey){
     const [y, mo, dd] = firstKey.split('-').map(Number);
     for (let d = new Date(y, mo - 1, dd), i = 0; dateKey(d) <= tk && i < 1000; d.setDate(d.getDate() + 1), i++){
-      if (isHoliday(d) || !inSem(d) || !blocksOn(d).length) continue;
+      if (isHoliday(d) || !inSem(d) || !blocksOn(d).length || blocksOn(d).every(b => blockVal(state.records[dateKey(d)] || {}, b) === 'off')) continue;
       const st = dayStatus(d), key = dateKey(d);
       if (st === 'full'){ streak++; best = Math.max(best, streak); points += 20; if (streak % 5 === 0) points += 50; }
       else if (key !== tk) streak = 0;
@@ -806,13 +822,14 @@ function placeholder(tab){
 function status(slot, rec){
   if (rec === 'present') return 'present';
   if (rec === 'missed') return 'missed';
+  if (rec === 'off') return 'off';
   if (!slot.start) return 'unmarked';
   const now = new Date(), mins = now.getHours()*60 + now.getMinutes();
   if (mins >= toMin(slot.start) && mins < toMin(slot.end)) return 'live';
   if (mins < toMin(slot.start)) return 'upcoming';
   return 'unmarked';
 }
-const LABEL = { present:'Attended', missed:'Missed', live:'In progress', upcoming:'Upcoming', unmarked:'Not marked' };
+const LABEL = { present:'Attended', missed:'Missed', off:'Not conducted', live:'In progress', upcoming:'Upcoming', unmarked:'Not marked' };
 
 function rawCounts(){
   let p = 0, m = 0;
@@ -855,7 +872,8 @@ function homeView(){
   const hr = now.getHours();
   const greet = hr<12 ? 'Good morning' : hr<17 ? 'Good afternoon' : 'Good evening';
   const ti = targetInfo();
-  let html = `<h1>${greet} 👋</h1><div class="sub">${now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</div>`;
+  let html = `<div class="head"><div><h1>${greet} 👋</h1><div class="sub">${now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</div></div>
+    <button class="iconbtn" data-backup aria-label="Backup and restore" style="font-size:20px">💾</button></div>`;
   html += `<button class="hero" data-target><div class="ring" style="--p:${Math.round(ti.ring*100)};--rc:${ti.met?'var(--green)':'var(--accent)'}"><span>${ti.disp}</span></div>
     <div class="hgrow"><b>Target ${ti.target}%</b><p>${ti.line}</p>${targetWarn(ti.target) ? `<p style="color:#fca5a5;margin-top:6px">⚠️ Out of reach this semester</p>` : ''}</div><span class="edit">✎</span></button>`;
   const left = list.filter(sl => !blockVal(recs, sl)).length;
@@ -865,33 +883,35 @@ function homeView(){
   } else if (hol){
     html += `<div class="empty"><div class="big">🎉</div>It's a holiday. No classes today.<br><button class="primary" data-holiday>Remove holiday</button></div>`;
   } else if (!list.length && (!state.subjects.length || !state.periods.length)){
-    html += `<div class="empty"><div class="big">📚</div>Set up your class times and subjects first.<br><button class="primary" data-go="schedule">Open Schedule</button></div>`;
+    html += `<div class="empty"><div class="big">📚</div>Set up your class times and subjects first.<br><button class="primary" data-go="schedule">Open Schedule</button><br><button class="hbtn" data-backup style="margin-top:14px">Restore from backup</button></div>`;
   } else if (!list.length){
     html += `<div class="empty"><div class="big">🎉</div>No classes scheduled for today.<br><button class="primary" data-go="schedule">Edit timetable</button></div>`;
   } else {
     const open = list.filter(sl => !blockVal(recs, sl)), marked = list.filter(sl => blockVal(recs, sl));
     if (!open.length){
       const att = marked.filter(sl => blockVal(recs, sl) === 'present').length;
-      html += `<div class="bubble"><div class="bhead"><b>Day complete ✅</b><span>${att} of ${list.length} attended</span></div><div class="bbody">` +
+      const conducted = list.filter(sl => blockVal(recs, sl) !== 'off').length;
+      html += `<div class="bubble"><div class="bhead"><b>Day complete ✅</b><span>${conducted ? `${att} of ${conducted} attended` : 'No classes held'}</span></div><div class="bbody">` +
         list.map(sl => {
           const s = subj(sl.subjectId), st = status(sl, blockVal(recs, sl));
-          return `<button class="brow" style="--c:${s.color}" data-open="${sl.id}"><span class="e">${esc(s.emoji)}</span>
+          return `<button class="brow sw" style="--c:${s.color}" data-open="${sl.id}" data-sw="row"><span class="e">${esc(s.emoji)}</span>
             <span class="bn">${esc(s.name)}</span><span class="bt">${sl.start ? fmt(sl.start) : 'Extra'}</span><span class="badge ${st}">${LABEL[st]}</span></button>`;
-        }).join('') + `</div></div>`;
+        }).join('') + `</div></div><div class="note" style="text-align:center;margin-top:12px">Swipe a class right or left to change it · tap for more options</div>`;
     } else {
       const top = open[0], s = subj(top.subjectId), st = status(top);
       const peek = (i, c) => open[i] ? `<div class="peek ${c}" style="--c:${subj(open[i].subjectId).color}"></div>` : '';
       html += `<div class="stack">${peek(2,'p2')}${peek(1,'p1')}
-        <div class="topcard ${st==='live'?'live':''}" style="--c:${s.color}" data-open="${top.id}">
+        <div class="topcard ${st==='live'?'live':''}" style="--c:${s.color}" data-open="${top.id}" data-sw="card">
+          <div class="swh a">✓ Attended</div><div class="swh m">✕ Missed</div><div class="swh o">⊘ Not conducted</div>
           <div class="tc-top"><span class="badge ${st}">${LABEL[st]}</span><span class="time" style="margin:0">${open.length} left</span></div>
           <div class="tc-emoji">${esc(s.emoji)}</div><div class="tc-name">${esc(s.name)}</div>
-          <div class="tc-time">${rng(top)}</div><div class="tc-hint">Tap to mark</div>
+          <div class="tc-time">${rng(top)}</div><div class="tc-hint">Swipe to mark · tap for more</div>
         </div></div>`;
     }
     if (open.length && marked.length){
       html += `<h2>Marked today</h2>` + marked.map(sl => {
         const s = subj(sl.subjectId), st = status(sl, blockVal(recs, sl));
-        return `<button class="mrow" style="--c:${s.color}" data-open="${sl.id}"><span class="e">${esc(s.emoji)}</span>
+        return `<button class="mrow sw" style="--c:${s.color}" data-open="${sl.id}" data-sw="row"><span class="e">${esc(s.emoji)}</span>
           <span class="grow"><span class="name" style="display:block">${esc(s.name)}</span><span class="time" style="display:block">${rng(sl)}</span></span>
           <span class="badge ${st}">${LABEL[st]}</span></button>`;
       }).join('');
@@ -900,25 +920,44 @@ function homeView(){
   return html;
 }
 
+const TOAST = { present:'Marked attended', missed:'Marked missed', off:'Marked not conducted', clear:'Status cleared' };
+let swallow = false;
+
+/* set, change or clear (v = null) today's status for a block */
+function markToday(slotId, v){
+  const key = dateKey(), sl = blocksOn(new Date()).find(x => x.id === slotId);
+  if (!sl) return;
+  const r = state.records[key] || (state.records[key] = {});
+  sl.ids.forEach(id => { if (v) r[id] = v; else delete r[id]; if (state.backfill[key]) delete state.backfill[key][id]; });
+  if (state.backfill[key] && !Object.keys(state.backfill[key]).length) delete state.backfill[key];
+  if (!Object.keys(r).length) delete state.records[key];
+  save(); render();
+  toast(TOAST[v || 'clear']);
+}
+
 function focusCard(slotId){
   const key = dateKey(), sl = blocksOn(new Date()).find(x => x.id === slotId);
   if (!sl) return;
-  const s = subj(sl.subjectId), st = status(sl, blockVal(state.records[key] || {}, sl));
+  const cur = blockVal(state.records[key] || {}, sl);
+  const s = subj(sl.subjectId), st = status(sl, cur);
   const root = document.createElement('div');
   root.className = 'focus';
-  root.innerHTML = `<div class="fup" id="h-up">↑ Back</div>
+  root.innerHTML = `<button class="fclose" id="b-x">✕ Close</button><div class="fup" id="h-up">↑ Not conducted</div>
     <div class="fl" id="h-l">✕<br>Missed</div><div class="fr" id="h-r">✓<br>Attended</div>
     <div class="fcard" id="fc" style="--c:${s.color}"><span class="badge ${st}">${LABEL[st]}</span>
       <div class="tc-emoji">${esc(s.emoji)}</div><div class="tc-name">${esc(s.name)}</div>
       <div class="tc-time">${rng(sl)}</div></div>
-    <div class="fbtns"><button class="rb m" id="b-m" aria-label="Missed">✕</button><button class="rb a" id="b-a" aria-label="Attended">✓</button></div>
-    <div class="fcap">Swipe right to attend · left to miss · up to go back</div>`;
+    <div class="fbtns"><button class="rb m ${cur === 'missed' ? 'on' : ''}" id="b-m" aria-label="Missed">✕</button>
+      <button class="rb o ${cur === 'off' ? 'on' : ''}" id="b-o" aria-label="Not conducted">⊘</button>
+      <button class="rb a ${cur === 'present' ? 'on' : ''}" id="b-a" aria-label="Attended">✓</button></div>
+    ${cur ? '<button class="btn fclear" id="b-c">Clear status</button>' : ''}
+    <div class="fcap">Swipe right to attend · left to miss · up for not conducted</div>`;
   document.body.appendChild(root);
   const fc = root.querySelector('#fc'), hl = root.querySelector('#h-l'), hr2 = root.querySelector('#h-r'), hu = root.querySelector('#h-up');
   let sx = 0, sy = 0, dx = 0, dy = 0, drag = false, busy = false;
   const onKey = e => {
     if (e.key === 'ArrowRight') commit('present'); else if (e.key === 'ArrowLeft') commit('missed');
-    else if (e.key === 'ArrowUp' || e.key === 'Escape') leave();
+    else if (e.key === 'ArrowUp') commit('off'); else if (e.key === 'Escape') leave();
   };
   document.addEventListener('keydown', onKey);
   const close = () => { document.removeEventListener('keydown', onKey); root.remove(); };
@@ -929,15 +968,11 @@ function focusCard(slotId){
   };
   const commit = v => {
     if (busy) return; busy = true;
-    const dir = v === 'present' ? 1 : -1;
-    fc.style.transition = 'transform .25s ease, opacity .25s';
-    fc.style.transform = `translate(${dir * innerWidth}px, ${dy}px) rotate(${dir * 30}deg)`; fc.style.opacity = 0;
-    setTimeout(() => {
-      const r = state.records[key] || (state.records[key] = {});
-      sl.ids.forEach(id => { r[id] = v; if (state.backfill[key]) delete state.backfill[key][id]; });
-      save(); close(); render();
-      toast(v === 'present' ? 'Marked attended' : 'Marked missed');
-    }, 230);
+    fc.style.transition = 'transform .25s ease, opacity .25s'; fc.style.opacity = 0;
+    fc.style.transform = v === 'present' ? `translate(${innerWidth}px, ${dy}px) rotate(30deg)`
+      : v === 'missed' ? `translate(-${innerWidth}px, ${dy}px) rotate(-30deg)`
+      : v === 'off' ? `translateY(-${innerHeight}px)` : 'scale(.85)';
+    setTimeout(() => { close(); markToday(slotId, v); }, 230);
   };
   const reset = () => {
     fc.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; fc.style.transform = '';
@@ -960,13 +995,72 @@ function focusCard(slotId){
   const end = () => {
     if (!drag) return; drag = false;
     if (dx > 100) commit('present'); else if (dx < -100) commit('missed');
-    else if (dy < -100 && -dy > Math.abs(dx)) leave(); else reset();
+    else if (dy < -100 && -dy > Math.abs(dx)) commit('off'); else reset();
   };
   fc.addEventListener('pointerup', end); fc.addEventListener('pointercancel', end);
   root.addEventListener('pointerdown', e => { if (e.target === root) leave(); });
+  root.querySelector('#b-x').onclick = leave;
   root.querySelector('#b-m').onclick = () => commit('missed');
+  root.querySelector('#b-o').onclick = () => commit('off');
   root.querySelector('#b-a').onclick = () => commit('present');
+  const bc = root.querySelector('#b-c'); if (bc) bc.onclick = () => commit(null);
 }
+
+/* swipe directly on Home: top card (right = attended, left = missed, up = not conducted) and marked rows (right / left) */
+(function(){
+  const view = document.getElementById('view');
+  let el = null, sx = 0, sy = 0, dx = 0, dy = 0, kind = '', busy = false, moved = false;
+  const hint = (c, o) => { const h = el && el.querySelector('.swh.' + c); if (h) h.style.opacity = o; };
+  view.addEventListener('pointerdown', e => {
+    if (busy || el) return;
+    const t = e.target.closest('[data-sw]'); if (!t) return;
+    el = t; kind = t.dataset.sw; sx = e.clientX; sy = e.clientY; dx = dy = 0; moved = false;
+    t.style.transition = 'none';
+    try { t.setPointerCapture(e.pointerId); } catch(_){}
+  });
+  view.addEventListener('pointermove', e => {
+    if (!el) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 8) moved = true;
+    if (!moved) return;
+    if (kind === 'card'){
+      if (dy > 0) dy *= 0.2;
+      el.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
+      const h = Math.abs(dx) >= Math.abs(dy);
+      hint('a', h && dx > 0 ? Math.min(1, dx / 90) : 0);
+      hint('m', h && dx < 0 ? Math.min(1, -dx / 90) : 0);
+      hint('o', !h && dy < 0 ? Math.min(1, -dy / 90) : 0);
+    } else {
+      el.style.transform = `translateX(${dx}px)`;
+      el.classList.toggle('sw-r', dx > 40); el.classList.toggle('sw-l', dx < -40);
+    }
+  });
+  const finish = cancel => {
+    if (!el) return;
+    const t = el, k = kind, x = dx, y = dy; el = null;
+    if (moved){ swallow = true; setTimeout(() => { swallow = false; }, 120); }
+    let v = null;
+    if (!cancel && moved){
+      if (x > 90 && Math.abs(x) >= Math.abs(y)) v = 'present';
+      else if (x < -90 && Math.abs(x) >= Math.abs(y)) v = 'missed';
+      else if (k === 'card' && y < -90) v = 'off';
+    }
+    if (!v){
+      t.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; t.style.transform = '';
+      t.classList.remove('sw-r', 'sw-l'); t.querySelectorAll('.swh').forEach(h => { h.style.opacity = 0; });
+      return;
+    }
+    busy = true;
+    const dir = v === 'present' ? 1 : -1;
+    t.style.transition = 'transform .22s ease, opacity .22s'; t.style.opacity = 0;
+    t.style.transform = v === 'off' ? `translateY(-${innerHeight}px)`
+      : `translate(${dir * innerWidth}px, ${k === 'card' ? y : 0}px)` + (k === 'card' ? ` rotate(${dir * 30}deg)` : '');
+    const id = t.dataset.open;
+    setTimeout(() => { busy = false; markToday(id, v); }, 210);
+  };
+  view.addEventListener('pointerup', () => finish(false));
+  view.addEventListener('pointercancel', () => finish(true));
+})();
 
 function targetSheet(){
   let v = state.settings.target || 75;
@@ -1221,8 +1315,114 @@ function assignSheet(periodId){
   if (cl) cl.onclick = () => { chain.forEach(q => { const c = slotAt(ui.day, q.id); if (c) dropSlots(s => s.id === c.id); }); save(); closeSheet(); render(); toast('Slot cleared'); };
 }
 
+/* ---------- backup & restore ---------- */
+const BK_DIR = 'AttendanceTracker';
+const isNative = () => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e){ return false; } };
+const fsPlugin = () => { try { return (isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) || null; } catch(e){ return null; } };
+const bkNames = () => [`${BK_DIR}/attendance-backup.json`].concat(Array.from({ length: 11 }, (_, i) => `${BK_DIR}/attendance-backup-${i + 2}.json`));
+const fmtWhen = iso => iso ? new Date(iso).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit' }) : 'unknown date';
+const hasData = () => state.subjects.length > 0 || Object.keys(state.records).length > 0;
+let bkTimer = null, bkBusy = false;
+
+function backupJson(){ return JSON.stringify({ app: 'attendance-tracker', v: 1, saved: new Date().toISOString(), data: state }); }
+function parseBackup(text){
+  let o; try { o = JSON.parse(text); } catch(e){ return null; }
+  const d = o && o.app === 'attendance-tracker' ? o.data : o;
+  return d && Array.isArray(d.subjects) && d.records && typeof d.records === 'object' ? { data: d, saved: (o && o.saved) || '' } : null;
+}
+async function askStorage(FS){
+  try { const p = await FS.checkPermissions(); if (p && p.publicStorage && p.publicStorage !== 'granted') await FS.requestPermissions(); } catch(e){}
+}
+function scheduleBackup(){
+  if (!state.settings || state.settings.autoBackup === false || !fsPlugin()) return;
+  clearTimeout(bkTimer); bkTimer = setTimeout(() => { bkTimer = null; writeBackup(true); }, 4000);
+}
+function downloadBackup(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([backupJson()], { type: 'application/json' }));
+  a.download = `attendance-backup-${dateKey()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Backup downloaded');
+}
+async function writeBackup(silent){
+  const FS = fsPlugin();
+  if (!FS){
+    if (!silent){ if (isNative()) toast('Backup plugin is missing in this build'); else downloadBackup(); }
+    return false;
+  }
+  if (bkBusy) return false;
+  bkBusy = true;
+  try {
+    await askStorage(FS);
+    const body = backupJson(), st = state.settings, cached = st.bkFile;
+    for (const path of (cached ? [cached] : bkNames())){
+      try {
+        await FS.writeFile({ path, data: body, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+        st.bkFile = path; st.lastBackup = new Date().toISOString(); st.lastBackupPath = 'Documents/' + path;
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+        if (!silent) toast('Backup saved');
+        return true;
+      } catch(e){}
+    }
+    if (cached) delete st.bkFile;
+    if (!silent) toast('Could not save the backup. Allow storage access and try again');
+    return false;
+  } finally { bkBusy = false; }
+}
+async function findBackup(){
+  const FS = fsPlugin(); if (!FS) return null;
+  await askStorage(FS);
+  let best = null;
+  for (const path of bkNames()){
+    try {
+      const r = await FS.readFile({ path, directory: 'DOCUMENTS', encoding: 'utf8' });
+      const b = parseBackup(typeof r.data === 'string' ? r.data : '');
+      if (b && (!best || b.saved > best.saved)) best = b;
+    } catch(e){}
+  }
+  return best;
+}
+function applyBackup(b){
+  if (b.data.settings) delete b.data.settings.bkFile;
+  try { localStorage.setItem(KEY, JSON.stringify(b.data)); } catch(e){ toast('Restore failed'); return; }
+  state = load(); ui.day = new Date().getDay();
+  closeSheet(); render(); save(); toast('Backup restored');
+}
+function restoreSheet(b){
+  const d = b.data, marks = Object.values(d.records || {}).reduce((n, r) => n + Object.keys(r || {}).length, 0);
+  const sh = openSheet(`<h3>Restore backup?</h3><div class="hint">Saved ${esc(fmtWhen(b.saved))}</div>
+    <div class="panel"><div class="k">${d.subjects.length} subject${d.subjects.length === 1 ? '' : 's'} · ${marks} marked class${marks === 1 ? '' : 'es'}</div></div>
+    ${hasData() ? '<div class="warn">This replaces the data currently in the app.</div>' : ''}
+    <div class="foot"><button class="btn" id="f-cancel">Cancel</button><button class="btn save" id="f-ok">Restore</button></div>`);
+  sh.querySelector('#f-cancel').onclick = closeSheet;
+  sh.querySelector('#f-ok').onclick = () => applyBackup(b);
+}
+function backupSheet(){
+  const st = state.settings, native = isNative(), has = !!fsPlugin();
+  const where = st.lastBackupPath || (native ? (has ? 'Saved to Documents/AttendanceTracker' : 'Backup plugin is missing in this build') : 'Downloads a backup file');
+  const sh = openSheet(`<h3>Backup &amp; restore</h3><div class="hint">Your data lives on this phone. A backup file keeps it safe if you uninstall.</div>
+    <div class="panel"><div class="k">Last backup</div><div class="tg" style="font-size:16px;margin-top:4px">${st.lastBackup ? esc(fmtWhen(st.lastBackup)) : 'Never'}</div><div class="note">${esc(where)}</div></div>
+    <button class="trow" id="f-now"><span class="k">💾</span><span class="grow"><span class="name" style="display:block">Back up now</span></span></button>
+    <button class="trow" id="f-restore"><span class="k">📂</span><span class="grow"><span class="name" style="display:block">Restore from file</span><span class="time" style="display:block">Pick a backup .json file</span></span></button>
+    <button class="trow" id="f-auto"><span class="k">🔄</span><span class="grow"><span class="name" style="display:block">Auto backup</span><span class="time" style="display:block">Save after every change</span></span><span class="sw ${st.autoBackup !== false ? 'on' : ''}"></span></button>
+    <input type="file" id="f-file" accept="*/*" style="display:none">`);
+  const fi = sh.querySelector('#f-file');
+  sh.querySelector('#f-now').onclick = async () => { await writeBackup(false); backupSheet(); };
+  sh.querySelector('#f-restore').onclick = () => fi.click();
+  fi.onchange = async () => {
+    const f = fi.files && fi.files[0]; if (!f) return;
+    let text = ''; try { text = await f.text(); } catch(e){}
+    const b = parseBackup(text);
+    if (!b){ toast('That is not a valid backup file'); return; }
+    restoreSheet(b);
+  };
+  sh.querySelector('#f-auto').onclick = () => { st.autoBackup = st.autoBackup === false; save(); backupSheet(); };
+}
+
 /* ---------- events ---------- */
 document.getElementById('view').addEventListener('click', e => {
+  if (swallow){ swallow = false; e.preventDefault(); return; }
   const t = e.target;
   let el;
   if ((el = t.closest('[data-mark]'))){
@@ -1237,6 +1437,7 @@ document.getElementById('view').addEventListener('click', e => {
   } else if ((el = t.closest('[data-open]'))){ focusCard(el.dataset.open);
   } else if (t.closest('[data-target]')){ targetSheet();
   } else if ((el = t.closest('[data-go]'))){ ui.tab = el.dataset.go; render();
+  } else if (t.closest('[data-backup]')){ backupSheet();
   } else if (t.closest('[data-add-subject]')){ subjectSheet();
   } else if ((el = t.closest('[data-edit-subject]'))){ subjectSheet(el.dataset.editSubject);
   } else if (t.closest('[data-times]')){ timesSheet();
@@ -1281,6 +1482,12 @@ try {
 render();
 setInterval(() => { if (ui.tab === 'home' && !document.querySelector('.backdrop') && !document.querySelector('.focus')) render(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.tab === 'home') render(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && bkTimer){ clearTimeout(bkTimer); bkTimer = null; writeBackup(true); } });
+(async () => {
+  if (!fsPlugin() || hasData()) return;
+  const b = await findBackup();
+  if (b && !hasData()) restoreSheet(b);
+})();
 })();
 </script>
 </body>
